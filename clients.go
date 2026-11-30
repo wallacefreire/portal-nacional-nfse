@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 )
 
 type Company struct {
@@ -13,7 +14,23 @@ type Company struct {
 	CNPJs []string
 }
 
+// csvWait is how long loadCompanies keeps trying: at logon the program starts before Google Drive
+// has mounted G: (or downloaded the file), and the read fails with "file not found".
+var csvWait = 5 * time.Minute
+
+// loadCompanies reads the clients CSV, trying again every 10 seconds for up to csvWait.
 func loadCompanies(path string) (map[string]*Company, error) {
+	deadline := time.Now().Add(csvWait)
+	for {
+		companies, err := readCompanies(path)
+		if err == nil || time.Now().After(deadline) {
+			return companies, err
+		}
+		time.Sleep(10 * time.Second)
+	}
+}
+
+func readCompanies(path string) (map[string]*Company, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("abrindo o CSV: %w", err)
