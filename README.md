@@ -130,7 +130,7 @@ O `--resetar` existe porque o programa decide o que baixar olhando só o ponteir
 NFSE/
 └── RAZAO SOCIAL_00000000/          ← raiz do CNPJ, agrupa matriz e filiais
     └── 00000000000100/             ← estabelecimento
-        ├── 2026-07/                ← mês de competência
+        ├── 2026-07/                ← mês de emissão
         │   ├── tomadas/
         │   │   └── <chave-de-acesso>.xml
         │   └── prestadas/
@@ -139,13 +139,17 @@ NFSE/
             └── <chave-de-acesso>-<nsu>.xml
 ```
 
-O mês vem da competência lida do próprio XML (`dCompet`), e não da data de processamento, porque é pela competência que as notas são escrituradas. Tomadas e prestadas ficam separadas comparando o CNPJ do prestador, que vem dentro da chave de acesso, com o CNPJ consultado. Usei o formato `AAAA-MM` para as pastas ficarem em ordem cronológica no explorador de arquivos. Os eventos, como cancelamentos, levam o NSU no nome porque chegam com a mesma chave de acesso da nota que alteram.
+O mês vem da data de emissão da NFS-e lida do próprio XML (`dhProc`), e não da competência (`dCompet`), porque é pela emissão que o escritório confere as notas: uma nota emitida em novembro com competência de outubro fica em novembro. Notas baixadas quando a pasta seguia a competência são movidas para o mês certo no download seguinte daquele CNPJ, sem baixar de novo. Tomadas e prestadas ficam separadas comparando o CNPJ do prestador, que vem dentro da chave de acesso, com o CNPJ consultado. Usei o formato `AAAA-MM` para as pastas ficarem em ordem cronológica no explorador de arquivos. Os eventos, como cancelamentos, levam o NSU no nome porque chegam com a mesma chave de acesso da nota que alteram.
+
+O botão **Consultar** mostra a conferência descrita abaixo com as notas já salvas no computador, sem buscar novas e sem precisar do certificado.
+
+Depois do download, a tela lista as notas com competência em um mês e emissão em outro, mostrando o mês certo (o da emissão) e o mês em que podem ter sido lançadas. O programa só aponta: ele não lê nem altera o sistema contábil.
 
 ---
 
 ## Limitações
 
-- A API não filtra por data, então a filtragem por competência precisa ser feita depois, sobre os XMLs já baixados.
+- A API não filtra por data, então a filtragem por mês precisa ser feita depois, sobre os XMLs já baixados.
 - Notas emitidas e recebidas chegam misturadas. Para separar é preciso comparar o CNPJ do prestador, que está dentro da chave de acesso, com o CNPJ consultado.
 - Só um download por vez. O arquivo de ponteiro é único, e duas execuções ao mesmo tempo sobrescreveriam o registro uma da outra.
 - A lista de filiais vem do CSV. O programa não descobre estabelecimentos sozinho.

@@ -62,6 +62,27 @@ func serveWeb(config Config, address string, showPage bool) error {
 		respondJSON(w, task)
 	})
 
+	http.HandleFunc("/consultar", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Método não permitido", http.StatusMethodNotAllowed)
+			return
+		}
+
+		company := companies[r.URL.Query().Get("raiz")]
+		if company == nil {
+			http.Error(w, "Empresa não encontrada", http.StatusNotFound)
+			return
+		}
+
+		task, err := consultSaved(config, company)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+
+		respondJSON(w, task)
+	})
+
 	http.HandleFunc("/mes", func(w http.ResponseWriter, r *http.Request) {
 		company, companyDir, competence, ok := monthRequest(w, r, companies)
 		if !ok {
@@ -69,6 +90,22 @@ func serveWeb(config Config, address string, showPage bool) error {
 		}
 
 		respondJSON(w, summarizeMonth(companyDir, company.CNPJs, competence))
+	})
+
+	http.HandleFunc("/conferir", func(w http.ResponseWriter, r *http.Request) {
+		company, companyDir, month, ok := monthRequest(w, r, companies)
+		if !ok {
+			return
+		}
+
+		notes, err := notesToReview(companyDir, company.CNPJs, month)
+		if err != nil {
+			log.Println("erro ao procurar notas para conferir:", err)
+			http.Error(w, "Não consegui ler as notas para conferir", http.StatusInternalServerError)
+			return
+		}
+
+		respondJSON(w, notes)
 	})
 
 	http.HandleFunc("/abrir", func(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +191,7 @@ func monthRequest(w http.ResponseWriter, r *http.Request, companies map[string]*
 
 	competence := r.URL.Query().Get("competencia")
 	if !validCompetence(competence) {
-		http.Error(w, "Competência inválida", http.StatusBadRequest)
+		http.Error(w, "Mês inválido", http.StatusBadRequest)
 		return nil, "", "", false
 	}
 

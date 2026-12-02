@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -45,6 +48,57 @@ func startDownload(config Config, company *Company, competence string) (*Task, e
 	go runDownload(config, company, task, competence)
 
 	return task, nil
+}
+
+// consultSaved libera o painel do mês com as notas que já estão no disco, sem falar com o ADN.
+// Vale durante o download de outra empresa: não toca no ponteiro nem na pasta dela.
+func consultSaved(config Config, company *Company) (*Task, error) {
+	tasksMutex.Lock()
+	if running := tasks[company.Root]; running != nil && running.Status == "rodando" {
+		tasksMutex.Unlock()
+		return nil, fmt.Errorf("Essa empresa está em andamento. Espere terminar")
+	}
+	task := &Task{Root: company.Root, Company: company.Name, Status: "rodando"}
+	tasks[company.Root] = task
+	tasksMutex.Unlock()
+
+	folder, err := savedFolder(config.XMLBaseDir, company)
+	if err != nil {
+		finish(task, "erro", 0, 0, "", err.Error())
+		return nil, err
+	}
+
+	finish(task, "pronto", 0, 0, folder, "")
+	return readTask(company.Root), nil
+}
+
+// savedFolder acha a pasta pela raiz, porque o nome vem do certificado, e deixa as notas por mês de emissão.
+func savedFolder(baseDir string, company *Company) (string, error) {
+	var found []string
+	for _, dir := range subdirs(baseDir) {
+		if strings.HasSuffix(filepath.Base(dir), "_"+company.Root) {
+			found = append(found, dir)
+		}
+	}
+
+	if len(found) == 0 {
+		return "", fmt.Errorf("Nenhuma nota dessa empresa neste computador. Baixe primeiro")
+	}
+	if len(found) > 1 {
+		return "", fmt.Errorf("Essa empresa tem %d pastas de notas. Clique em Baixar para usar a atual", len(found))
+	}
+
+	for _, cnpj := range company.CNPJs {
+		cnpjFolder := filepath.Join(found[0], cnpj)
+		if _, err := os.Stat(cnpjFolder); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err := regroupByIssueMonth(cnpjFolder); err != nil {
+			log.Printf("consulta do CNPJ %s: %v", cnpj, err)
+			return "", fmt.Errorf("Não consegui organizar as notas por emissão. Feche os arquivos abertos e tente de novo")
+		}
+	}
+	return found[0], nil
 }
 
 func runDownload(config Config, company *Company, task *Task, competence string) {

@@ -43,21 +43,21 @@ func TestExtractPassword(t *testing.T) {
 	}
 }
 
-func TestExtractCompetence(t *testing.T) {
+func TestExtractIssueMonth(t *testing.T) {
 	cases := []struct {
 		name string
 		xml  string
 		want string
 	}{
-		{"competência anterior ao processamento",
+		{"competência anterior à emissão",
 			`<NFSe><dhProc>2026-10-03T09:00:00-03:00</dhProc><dCompet>2026-09-30</dCompet></NFSe>`,
-			"2026-09"},
-		{"sem dCompet", `<NFSe><dhProc>2026-07-29T16:01:25-03:00</dhProc></NFSe>`, "sem-data"},
-		{"dCompet cortado", `<NFSe><dCompet>2026`, "sem-data"},
+			"2026-10"},
+		{"sem dhProc", `<NFSe><dCompet>2026-07-29</dCompet></NFSe>`, "sem-data"},
+		{"dhProc cortado", `<NFSe><dhProc>2026`, "sem-data"},
 	}
 
 	for _, c := range cases {
-		got := extractCompetence([]byte(c.xml))
+		got := extractIssueMonth([]byte(c.xml))
 		if got != c.want {
 			t.Errorf("%s: deu %q, esperava %q", c.name, got, c.want)
 		}

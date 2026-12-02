@@ -118,6 +118,10 @@ func downloadCNPJ(httpClient *http.Client, config Config, state NSUState, compan
 	}
 	cnpjFolder := filepath.Join(companyFolder(config, companyName, root), targetCNPJ)
 
+	if err := regroupByIssueMonth(cnpjFolder); err != nil {
+		log.Printf("CNPJ %s: notas antigas não foram todas para o mês de emissão, tento de novo no próximo download: %v", targetCNPJ, err)
+	}
+
 	cnpjConsulta := targetCNPJ
 
 	savedCount := 0
@@ -176,7 +180,7 @@ func downloadCNPJ(httpClient *http.Client, config Config, state NSUState, compan
 				outputDir = filepath.Join(cnpjFolder, "_eventos")
 			} else {
 				outputDir = filepath.Join(cnpjFolder,
-					extractCompetence(xmlContent),
+					extractIssueMonth(xmlContent),
 					serviceDirection(document.ChaveAcesso, targetCNPJ))
 			}
 
@@ -226,14 +230,19 @@ func downloadCNPJ(httpClient *http.Client, config Config, state NSUState, compan
 	return savedCount, failedCount, nil
 }
 
-func extractCompetence(xmlContent []byte) string {
+// extractIssueMonth devolve o mês da emissão da NFS-e (dhProc), a data que o DANFSe mostra e a conferência usa.
+func extractIssueMonth(xmlContent []byte) string {
+	return monthFromTag(xmlContent, "<dhProc>")
+}
+
+func monthFromTag(xmlContent []byte, tag string) string {
 	text := string(xmlContent)
 
-	start := strings.Index(text, "<dCompet>")
+	start := strings.Index(text, tag)
 	if start < 0 {
 		return "sem-data"
 	}
-	start += len("<dCompet>")
+	start += len(tag)
 
 	if len(text) < start+7 {
 		return "sem-data"
