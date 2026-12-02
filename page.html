@@ -235,7 +235,6 @@
     border: 1px solid var(--borda);
     border-radius: 12px;
     box-shadow: var(--sombra);
-    cursor: pointer;
     transition: border-color .15s, box-shadow .15s;
   }
 
@@ -278,43 +277,41 @@
     text-align: center;
     padding: .45rem .95rem;
     border-radius: 999px;
+    font: inherit;
     font-size: .82rem;
     font-weight: 600;
+    cursor: pointer;
     background: transparent;
     color: var(--ok-texto);
     border: 1px solid var(--ok-borda);
     transition: background .15s, color .15s;
   }
 
-  li:hover .acao {
+  .acao:hover {
     background: var(--verde);
     border-color: var(--verde);
     color: #fff;
   }
 
-  .acao.rodando,
-  li:hover .acao.rodando {
+  .acao.rodando {
     background: var(--rodando-fundo);
     color: var(--rodando-texto);
     border-color: var(--borda);
   }
 
-  .acao.pronto,
-  li:hover .acao.pronto {
+  .acao.pronto {
     background: var(--ok-fundo);
     color: var(--ok-texto);
     border-color: var(--ok-borda);
   }
 
-  .acao.erro,
-  li:hover .acao.erro {
+  .acao.erro {
     background: var(--erro-fundo);
     color: var(--erro-texto);
     border-color: var(--erro-borda);
   }
 
-  .acao.pendencia,
-  li:hover .acao.pendencia {
+  .acao.pendencia {
     background: var(--pend-fundo);
     color: var(--pend-texto);
     border-color: var(--pend-borda);
@@ -322,7 +319,6 @@
 
   .mes {
     flex-basis: calc(100% + 2.2rem);
-    cursor: default;
     margin: .2rem -1.1rem -.9rem;
     padding: .8rem 1.1rem .9rem;
     background: var(--painel);
@@ -472,7 +468,7 @@
 
   .nota {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 6.5rem 6.5rem 7.5rem;
+    grid-template-columns: minmax(0, 1fr) 6rem 6rem 8.5rem 7.5rem;
     gap: .2rem 1rem;
     align-items: center;
     padding: .45rem 0;
@@ -490,9 +486,9 @@
     overflow-wrap: anywhere;
   }
 
-  .nota-numero { font-size: .85rem; }
+  .nota-tipo { font-size: .85rem; }
 
-  .nota-data { color: var(--texto); }
+  .nota-data { color: var(--texto); overflow-wrap: anywhere; }
 
   .nota-valor {
     text-align: right;
@@ -506,7 +502,7 @@
     .estab-id { min-width: 0; }
     .nota { grid-template-columns: 1fr 1fr; }
     .nota > :first-child { grid-column: 1 / -1; }
-    .nota-valor { grid-column: 1 / -1; text-align: left; }
+    .nota-valor { text-align: left; }
   }
 </style>
 </head>
@@ -539,7 +535,7 @@
         <span class="direita">
         <span class="raiz">{{.Root}}{{if gt (len .CNPJs) 1}}<span class="filiais">{{len .CNPJs}} estab.</span>{{end}}</span>
         <button type="button" class="botao-mes consultar">Consultar</button>
-        <span class="acao">Baixar</span>
+        <button type="button" class="acao">Baixar</button>
       </span>
     </li>
 
@@ -670,7 +666,6 @@ competencia.addEventListener('change', () => {
 
 function criarPainel(li) {
   const painel = texto('div', 'mes');
-  painel.addEventListener('click', (evento) => evento.stopPropagation());
   li.append(painel);
   return painel;
 }
@@ -782,7 +777,8 @@ function grupoDeNotas(notas) {
 
   const grupo = texto('div', 'grupo');
   const colunas = texto('div', 'nota colunas');
-  colunas.append(texto('span', ''), texto('span', '', 'Emissão'), texto('span', '', 'Competência'), texto('span', ''));
+  colunas.append(texto('span', ''), texto('span', '', 'Emissão'), texto('span', '', 'Competência'),
+    texto('span', '', 'Documento'), texto('span', ''));
   grupo.append(topo, colunas, ...notas.map(linhaDaNota));
   return grupo;
 }
@@ -793,13 +789,14 @@ function linhaDaNota(nota) {
   const quem = texto('div', '');
   quem.append(
     texto('div', 'nota-parceiro', nota.parceiro),
-    texto('div', 'nota-numero', `${nota.numero} · ${tipo}`));
+    texto('div', 'nota-tipo', tipo));
 
   const linha = texto('div', 'nota');
   linha.append(
     quem,
     texto('div', 'nota-data', formatarData(nota.emissao)),
     texto('div', 'nota-data', formatarData(nota.competencia)),
+    texto('div', 'nota-data', nota.numero),
     texto('div', 'nota-valor', dinheiro(Number(nota.valor))));
   return linha;
 }
@@ -888,15 +885,13 @@ async function copiarTexto(conteudo) {
 }
 
 for (const li of itens) {
-  li.querySelector('.consultar').addEventListener('click', (evento) => {
-    evento.stopPropagation();
-    consultar(li);
-  });
+  li.querySelector('.consultar').addEventListener('click', () => consultar(li));
 
-  li.addEventListener('click', async () => {
+  // Só o botão baixa: com a linha inteira clicável, errar o Consultar por pouco disparava o download.
+  const acao = li.querySelector('.acao');
+  acao.addEventListener('click', async () => {
     if (li.dataset.ocupado === 'sim') return;
 
-    const acao = li.querySelector('.acao');
     li.dataset.ocupado = 'sim';
     mostrar(acao, 'Iniciando...', 'rodando');
 
