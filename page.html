@@ -333,24 +333,12 @@
     gap: .4rem;
   }
 
-  .mes-titulo {
-    font-size: .72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    color: var(--suave);
-    margin-bottom: .15rem;
-  }
-
   .estab {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: .5rem 1rem;
-    padding: .55rem .75rem;
-    background: var(--cartao);
-    border: 1px solid var(--borda);
-    border-radius: 10px;
+    padding: .2rem 0;
   }
 
   .estab-id {
@@ -391,11 +379,6 @@
     color: var(--texto);
   }
 
-  .estab.vazio {
-    background: transparent;
-    border-style: dashed;
-  }
-
   .estab.vazio .contagens,
   .estab.vazio .cnpj { opacity: .6; }
 
@@ -423,6 +406,8 @@
     border-color: var(--realce);
   }
 
+  .consultar { border-color: transparent; background: transparent; }
+
   .conferir {
     margin-top: .5rem;
     font-size: .92rem;
@@ -437,8 +422,7 @@
     color: var(--texto);
   }
 
-  .conferir p { margin: .2rem 0 .8rem; }
-
+  .secao-cnpj { margin-top: .6rem; }
   .secao-cnpj + .secao-cnpj { margin-top: 1.6rem; }
 
   .secao-topo {
@@ -461,10 +445,6 @@
 
   .grupo {
     margin-top: .7rem;
-    background: var(--cartao);
-    border: 1px solid var(--borda);
-    border-radius: 10px;
-    overflow: hidden;
   }
 
   .grupo-topo {
@@ -472,8 +452,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: .4rem .6rem;
-    padding: .7rem 1rem;
-    border-bottom: 1px solid var(--borda);
+    padding: .3rem 0;
   }
 
   .etiqueta {
@@ -496,11 +475,14 @@
     grid-template-columns: minmax(0, 1fr) 6.5rem 6.5rem 7.5rem;
     gap: .2rem 1rem;
     align-items: center;
-    padding: .65rem 1rem;
+    padding: .45rem 0;
     font-variant-numeric: tabular-nums;
   }
 
-  .nota + .nota { border-top: 1px solid var(--borda); }
+  .nota.colunas {
+    padding-bottom: 0;
+    font-size: .75rem;
+  }
 
   .nota-parceiro {
     color: var(--texto);
@@ -509,12 +491,6 @@
   }
 
   .nota-numero { font-size: .85rem; }
-
-  .rotulo {
-    display: block;
-    font-size: .75rem;
-    color: var(--suave);
-  }
 
   .nota-data { color: var(--texto); }
 
@@ -562,7 +538,7 @@
       <span class="nome">{{.Name}}</span>
         <span class="direita">
         <span class="raiz">{{.Root}}{{if gt (len .CNPJs) 1}}<span class="filiais">{{len .CNPJs}} estab.</span>{{end}}</span>
-        <button type="button" class="botao-mes consultar" title="Mostra as notas já baixadas, sem buscar novas">Consultar</button>
+        <button type="button" class="botao-mes consultar">Consultar</button>
         <span class="acao">Baixar</span>
       </span>
     </li>
@@ -664,7 +640,6 @@ function acompanhar(li) {
     }
 
     mostrar(acao, tarefa.salvos > 0 ? numero(tarefa.salvos) + ' notas' : 'Nada novo', 'pronto');
-    li.dataset.consulta = 'nao';
     mostrarMes(li);
 
   }, 2000);
@@ -710,7 +685,6 @@ async function consultar(li) {
   try {
     const resposta = await fetch('/consultar?raiz=' + li.dataset.raiz, { method: 'POST' });
     if (!resposta.ok) throw new Error((await resposta.text()).trim());
-    li.dataset.consulta = 'sim';
     await mostrarMes(li);
   } catch (erro) {
     const painel = li.querySelector('.mes') || criarPainel(li);
@@ -738,12 +712,8 @@ async function mostrarMes(li) {
   // Ordenar pelo CNPJ põe a matriz (0001) em cima.
   pastas.sort((a, b) => a.cnpj.localeCompare(b.cnpj));
 
-  const titulo = texto('div', 'mes-titulo', 'Emitidas em ' + nomeDoMes(mes));
-  const aviso = texto('div', 'conferir', 'Procurando notas para conferir...');
-  painel.replaceChildren(titulo, ...pastas.map((pasta) => linhaDoMes(li, pasta, mes)), aviso);
-  if (li.dataset.consulta === 'sim') {
-    titulo.after(texto('div', 'conferir', 'Só as notas já baixadas neste computador. Para buscar as novas, clique em Baixar.'));
-  }
+  const aviso = texto('div', 'conferir', 'Conferindo...');
+  painel.replaceChildren(...pastas.map((pasta) => linhaDoMes(li, pasta, mes)), aviso);
   mostrarConferencia(li, mes, aviso, pastas.length > 1);
 }
 
@@ -755,13 +725,13 @@ async function mostrarConferencia(li, mes, aviso, variosCNPJs) {
     if (!resposta.ok) throw new Error(await resposta.text());
     notas = await resposta.json();
   } catch {
-    aviso.textContent = 'Não consegui procurar as notas para conferir. Clique em Consultar para tentar de novo.';
+    aviso.textContent = 'Não consegui conferir';
     return;
   }
 
   if (notas.length === 0) {
     aviso.classList.add('tudo-certo');
-    aviso.textContent = 'Nenhuma nota com competência em mês diferente da emissão.';
+    aviso.textContent = 'Nada para conferir';
     return;
   }
 
@@ -769,8 +739,7 @@ async function mostrarConferencia(li, mes, aviso, variosCNPJs) {
   porCNPJ.sort((a, b) => a[0].cnpj.localeCompare(b[0].cnpj));
 
   aviso.replaceChildren(
-    texto('div', 'conferir-titulo', quantidade(notas.length) + ' para conferir no SCI'),
-    texto('p', '', 'Emitidas em um mês, com competência de outro.'),
+    texto('div', 'conferir-titulo', quantidade(notas.length) + ' para conferir'),
     ...porCNPJ.map((doCNPJ) => secaoDoCNPJ(doCNPJ, variosCNPJs)));
 }
 
@@ -807,14 +776,14 @@ function grupoDeNotas(notas) {
 
   const topo = texto('div', 'grupo-topo');
   topo.append(
-    texto('span', '', 'Mês certo:'),
     texto('span', 'etiqueta certo', nomeDoMes(notas[0].mesEmissao)),
-    texto('span', '', 'Se não achar, procure em:'),
     texto('span', 'etiqueta procurar', nomeDoMes(notas[0].mesCompetencia)),
     texto('span', 'grupo-total', quantidade(notas.length) + ' · ' + dinheiro(total)));
 
   const grupo = texto('div', 'grupo');
-  grupo.append(topo, ...notas.map(linhaDaNota));
+  const colunas = texto('div', 'nota colunas');
+  colunas.append(texto('span', ''), texto('span', '', 'Emissão'), texto('span', '', 'Competência'), texto('span', ''));
+  grupo.append(topo, colunas, ...notas.map(linhaDaNota));
   return grupo;
 }
 
@@ -824,21 +793,15 @@ function linhaDaNota(nota) {
   const quem = texto('div', '');
   quem.append(
     texto('div', 'nota-parceiro', nota.parceiro),
-    texto('div', 'nota-numero', `Nota ${nota.numero} · ${tipo}`));
+    texto('div', 'nota-numero', `${nota.numero} · ${tipo}`));
 
   const linha = texto('div', 'nota');
   linha.append(
     quem,
-    dataComRotulo('Emissão', nota.emissao),
-    dataComRotulo('Competência', nota.competencia),
+    texto('div', 'nota-data', formatarData(nota.emissao)),
+    texto('div', 'nota-data', formatarData(nota.competencia)),
     texto('div', 'nota-valor', dinheiro(Number(nota.valor))));
   return linha;
-}
-
-function dataComRotulo(rotulo, valor) {
-  const campo = texto('div', 'nota-data');
-  campo.append(texto('span', 'rotulo', rotulo), formatarData(valor));
-  return campo;
 }
 
 function quantidade(total) {
@@ -867,13 +830,13 @@ function linhaDoMes(li, pasta, mes) {
   linha.append(id, contagens);
   if (vazio) return linha;
 
-  const abrir = botaoDoMes('Abrir pasta', () =>
+  const abrir = botaoDoMes('Abrir', () =>
     fetch(`/abrir?raiz=${li.dataset.raiz}&cnpj=${pasta.cnpj}&competencia=${mes}`, { method: 'POST' }));
 
-  const copiar = botaoDoMes('Copiar caminho', async () => {
+  const copiar = botaoDoMes('Copiar', async () => {
     await copiarTexto(pasta.caminho);
     copiar.textContent = 'Copiado!';
-    setTimeout(() => { copiar.textContent = 'Copiar caminho'; }, 1500);
+    setTimeout(() => { copiar.textContent = 'Copiar'; }, 1500);
   });
 
   const botoes = texto('div', 'botoes');

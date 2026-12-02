@@ -82,7 +82,7 @@ func savedFolder(baseDir string, company *Company) (string, error) {
 	}
 
 	if len(found) == 0 {
-		return "", fmt.Errorf("Nenhuma nota dessa empresa neste computador. Baixe primeiro")
+		return "", fmt.Errorf("Nenhuma nota baixada")
 	}
 	if len(found) > 1 {
 		return "", fmt.Errorf("Essa empresa tem %d pastas de notas. Clique em Baixar para usar a atual", len(found))
