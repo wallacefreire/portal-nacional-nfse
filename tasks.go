@@ -21,6 +21,9 @@ type Task struct {
 	Message string `json:"mensagem"`
 	Folder  string `json:"pasta"`
 	Issue   string `json:"pendencia"`
+	Warning string `json:"aviso"`
+
+	Remote *RemoteNotes `json:"-"`
 }
 
 var (
@@ -29,12 +32,23 @@ var (
 )
 
 func startDownload(config Config, company *Company, competence string) (*Task, error) {
+	task, err := reserveTask(company)
+	if err != nil {
+		return nil, err
+	}
+	clone := *task
+	go runDownload(config, company, task, competence)
+	return &clone, nil
+}
+
+// reserveTask garante uma busca por vez, download ou consulta: o ponteiro é um arquivo só e o ADN limita requisições.
+func reserveTask(company *Company) (*Task, error) {
 	tasksMutex.Lock()
 	defer tasksMutex.Unlock()
 
 	for _, running := range tasks {
 		if running.Status == "rodando" {
-			return nil, fmt.Errorf("Já existe um download rodando: %s", running.Company)
+			return nil, fmt.Errorf("Já existe uma busca rodando: %s", running.Company)
 		}
 	}
 
@@ -45,31 +59,7 @@ func startDownload(config Config, company *Company, competence string) (*Task, e
 	}
 	tasks[company.Root] = task
 
-	go runDownload(config, company, task, competence)
-
 	return task, nil
-}
-
-// consultSaved libera o painel do mês com as notas que já estão no disco, sem falar com o ADN.
-// Vale durante o download de outra empresa: não toca no ponteiro nem na pasta dela.
-func consultSaved(config Config, company *Company) (*Task, error) {
-	tasksMutex.Lock()
-	if running := tasks[company.Root]; running != nil && running.Status == "rodando" {
-		tasksMutex.Unlock()
-		return nil, fmt.Errorf("Essa empresa está em andamento. Espere terminar")
-	}
-	task := &Task{Root: company.Root, Company: company.Name, Status: "rodando"}
-	tasks[company.Root] = task
-	tasksMutex.Unlock()
-
-	folder, err := savedFolder(config.XMLBaseDir, company)
-	if err != nil {
-		finish(task, "erro", 0, 0, "", err.Error())
-		return nil, err
-	}
-
-	finish(task, "pronto", 0, 0, folder, "")
-	return readTask(company.Root), nil
 }
 
 // savedFolder acha a pasta pela raiz, porque o nome vem do certificado, e deixa as notas por mês de emissão.
@@ -82,7 +72,7 @@ func savedFolder(baseDir string, company *Company) (string, error) {
 	}
 
 	if len(found) == 0 {
-		return "", fmt.Errorf("Nenhuma nota baixada")
+		return "", errNothingSaved
 	}
 	if len(found) > 1 {
 		return "", fmt.Errorf("Essa empresa tem %d pastas de notas. Clique em Baixar para usar a atual", len(found))

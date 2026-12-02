@@ -74,7 +74,7 @@ func serveWeb(config Config, address string, showPage bool) error {
 			return
 		}
 
-		task, err := consultSaved(config, company)
+		task, err := startConsult(config, company)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
@@ -89,7 +89,9 @@ func serveWeb(config Config, address string, showPage bool) error {
 			return
 		}
 
-		respondJSON(w, summarizeMonth(companyDir, company.CNPJs, competence))
+		summary := summarizeMonth(companyDir, company.CNPJs, competence)
+		remoteNotes(company.Root).addCounts(summary, competence)
+		respondJSON(w, summary)
 	})
 
 	http.HandleFunc("/conferir", func(w http.ResponseWriter, r *http.Request) {
@@ -99,6 +101,12 @@ func serveWeb(config Config, address string, showPage bool) error {
 		}
 
 		notes, err := notesToReview(companyDir, company.CNPJs, month)
+		if err == nil {
+			var remote []ReviewNote
+			remote, err = remoteNotes(company.Root).toReview(month)
+			notes = append(notes, remote...)
+			sortByIssueDate(notes)
+		}
 		if err != nil {
 			log.Println("erro ao procurar notas para conferir:", err)
 			http.Error(w, "Não consegui ler as notas para conferir", http.StatusInternalServerError)
@@ -206,6 +214,13 @@ func monthRequest(w http.ResponseWriter, r *http.Request, companies map[string]*
 	}
 
 	return company, task.Folder, competence, true
+}
+
+func remoteNotes(root string) *RemoteNotes {
+	if task := readTask(root); task != nil {
+		return task.Remote
+	}
+	return nil
 }
 
 func respondJSON(w http.ResponseWriter, data any) {

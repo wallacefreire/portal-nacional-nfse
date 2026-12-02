@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
@@ -22,7 +23,7 @@ var notePage = template.Must(template.New("note").Funcs(template.FuncMap{
 	"data":     formatDate,
 }).Parse(noteHTML))
 
-// noteDetail é o que a página da nota mostra; tudo vem do XML salvo, sem certificado nem ADN.
+// noteDetail é o que a página da nota mostra; tudo vem do XML salvo ou do que a consulta leu na memória.
 type noteDetail struct {
 	Number         string    `xml:"infNFSe>nNFSe"`
 	IssueDate      string    `xml:"infNFSe>dhProc"`
@@ -74,7 +75,11 @@ func serveNote(w http.ResponseWriter, r *http.Request, companies map[string]*Com
 	}
 
 	cnpjFolder := filepath.Join(companyDir, cnpj)
+	remote := remoteNotes(company.Root)
 	content, err := os.ReadFile(filepath.Join(cnpjFolder, month, direction, key+".xml"))
+	if errors.Is(err, os.ErrNotExist) && remote.content(cnpj, key) != nil {
+		content, err = remote.content(cnpj, key), nil
+	}
 	if err != nil {
 		log.Println("erro ao abrir a nota:", err)
 		http.Error(w, "Nota não encontrada", http.StatusNotFound)
@@ -102,6 +107,7 @@ func serveNote(w http.ResponseWriter, r *http.Request, companies map[string]*Com
 		http.Error(w, "Não consegui ler os eventos da nota", http.StatusInternalServerError)
 		return
 	}
+	note.Cancelled = note.Cancelled || remote.isCancelled(key)
 	query.Set("baixar", "xml")
 	note.XMLLink = "/nota?" + query.Encode()
 
@@ -125,13 +131,17 @@ func noteCancelled(cnpjFolder, key string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		for _, event := range cancelEvents {
-			if bytes.Contains(content, []byte(event)) {
-				return true, nil
-			}
+		if isCancelEvent(content) {
+			return true, nil
 		}
 	}
 	return false, nil
+}
+
+func isCancelEvent(content []byte) bool {
+	return slices.ContainsFunc(cancelEvents, func(event string) bool {
+		return bytes.Contains(content, []byte(event))
+	})
 }
 
 // validKey só aceita os 50 dígitos da chave: ela vira nome de arquivo.

@@ -24,6 +24,10 @@ type ReviewNote struct {
 	CompetenceMonth string `json:"mesCompetencia"`
 }
 
+func sortByIssueDate(notes []ReviewNote) {
+	sort.SliceStable(notes, func(i, j int) bool { return notes[i].IssueDate < notes[j].IssueDate })
+}
+
 type noteXML struct {
 	Number    string `xml:"infNFSe>nNFSe"`
 	IssueDate string `xml:"infNFSe>dhProc"`
@@ -62,8 +66,43 @@ func notesToReview(companyDir string, cnpjs []string, month string) ([]ReviewNot
 		}
 	}
 
-	sort.SliceStable(notes, func(i, j int) bool { return notes[i].IssueDate < notes[j].IssueDate })
+	sortByIssueDate(notes)
 	return notes, nil
+}
+
+// reviewNote devolve nil quando a nota não tem o que conferir no mês.
+func reviewNote(content []byte, key, cnpj, direction, month string) (*ReviewNote, error) {
+	issueMonth := extractIssueMonth(content)
+	competenceMonth := monthFromTag(content, "<dCompet>")
+	if issueMonth == competenceMonth || !validCompetence(issueMonth) || !validCompetence(competenceMonth) {
+		return nil, nil
+	}
+	if issueMonth != month && competenceMonth != month {
+		return nil, nil
+	}
+
+	var note noteXML
+	if err := xml.Unmarshal(content, &note); err != nil {
+		return nil, err
+	}
+
+	partner := note.Issuer
+	if direction == folderProvided {
+		partner = note.Taker
+	}
+
+	return &ReviewNote{
+		CNPJ:            cnpj,
+		Key:             key,
+		Number:          note.Number,
+		Direction:       direction,
+		Partner:         partner,
+		Value:           note.Value,
+		IssueDate:       note.IssueDate,
+		CompetenceDate:  note.Date,
+		IssueMonth:      issueMonth,
+		CompetenceMonth: competenceMonth,
+	}, nil
 }
 
 func reviewDir(dir, cnpj, direction, month string) ([]ReviewNote, error) {
@@ -87,37 +126,14 @@ func reviewDir(dir, cnpj, direction, month string) ([]ReviewNote, error) {
 			return nil, err
 		}
 
-		issueMonth := extractIssueMonth(content)
-		competenceMonth := monthFromTag(content, "<dCompet>")
-		if issueMonth == competenceMonth || !validCompetence(issueMonth) || !validCompetence(competenceMonth) {
-			continue
-		}
-		if issueMonth != month && competenceMonth != month {
-			continue
-		}
-
-		var note noteXML
-		if err := xml.Unmarshal(content, &note); err != nil {
+		key := strings.TrimSuffix(entry.Name(), ".xml")
+		note, err := reviewNote(content, key, cnpj, direction, month)
+		if err != nil {
 			return nil, fmt.Errorf("lendo %s: %w", path, err)
 		}
-
-		partner := note.Issuer
-		if direction == folderProvided {
-			partner = note.Taker
+		if note != nil {
+			notes = append(notes, *note)
 		}
-
-		notes = append(notes, ReviewNote{
-			CNPJ:            cnpj,
-			Key:             strings.TrimSuffix(entry.Name(), ".xml"),
-			Number:          note.Number,
-			Direction:       direction,
-			Partner:         partner,
-			Value:           note.Value,
-			IssueDate:       note.IssueDate,
-			CompetenceDate:  note.Date,
-			IssueMonth:      issueMonth,
-			CompetenceMonth: competenceMonth,
-		})
 	}
 	return notes, nil
 }

@@ -402,6 +402,8 @@
     border-color: var(--realce);
   }
 
+  .incompleto { color: var(--pend-texto); font-weight: 650; }
+
   .consultar { border-color: transparent; background: transparent; }
 
   .conferir {
@@ -632,6 +634,7 @@ function acompanhar(li) {
 
     clearInterval(relogio);
     li.dataset.ocupado = 'nao';
+    li.dataset.aviso = '';
 
     if (tarefa.situacao === 'pendente') {
       mostrar(acao, tarefa.pendencia, 'pendencia');
@@ -680,6 +683,17 @@ function criarPainel(li) {
   return painel;
 }
 
+async function esperarConsulta(li, botao) {
+  for (;;) {
+    await new Promise((pronto) => setTimeout(pronto, 1000));
+    const resposta = await fetch('/status?raiz=' + li.dataset.raiz);
+    if (!resposta.ok) throw new Error('A consulta foi interrompida');
+    const tarefa = await resposta.json();
+    if (tarefa.situacao !== 'rodando') return tarefa;
+    if (tarefa.salvos > 0) botao.textContent = numero(tarefa.salvos) + ' lidas';
+  }
+}
+
 async function consultar(li) {
   if (li.dataset.ocupado === 'sim') return;
 
@@ -690,6 +704,9 @@ async function consultar(li) {
   try {
     const resposta = await fetch('/consultar?raiz=' + li.dataset.raiz, { method: 'POST' });
     if (!resposta.ok) throw new Error((await resposta.text()).trim());
+    const tarefa = await esperarConsulta(li, botao);
+    if (tarefa.situacao !== 'pronto') throw new Error(tarefa.pendencia || tarefa.mensagem);
+    li.dataset.aviso = tarefa.aviso;
     await mostrarMes(li);
   } catch (erro) {
     const painel = li.querySelector('.mes') || criarPainel(li);
@@ -719,6 +736,7 @@ async function mostrarMes(li) {
 
   const aviso = texto('div', 'conferir', 'Conferindo...');
   painel.replaceChildren(...pastas.map((pasta) => linhaDoMes(li, pasta, mes)), aviso);
+  if (li.dataset.aviso) painel.prepend(texto('div', 'incompleto', li.dataset.aviso));
   mostrarConferencia(li, mes, aviso, pastas.length > 1);
 }
 
@@ -839,7 +857,7 @@ function linhaDoMes(li, pasta, mes) {
   contagens.append(contagem(pasta.tomadas, 'tomadas'), contagem(pasta.prestadas, 'prestadas'));
 
   linha.append(id, contagens);
-  if (vazio) return linha;
+  if (pasta.salvas === 0) return linha;
 
   const abrir = botaoDoMes('Abrir', () =>
     fetch(`/abrir?raiz=${li.dataset.raiz}&cnpj=${pasta.cnpj}&competencia=${mes}`, { method: 'POST' }));

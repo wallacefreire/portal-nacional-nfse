@@ -41,19 +41,9 @@ func downloadRoot(config Config, state NSUState, root string, cnpjs []string, ta
 
 	httpClient, companyCert, err := clientForRoot(config, root)
 	if err != nil {
-		kind := IssueQueryFailed
-		switch {
-		case errors.Is(err, ErrNoCertificate):
-			kind = IssueNoCertificate
-		case errors.Is(err, ErrNoPasswordInName):
-			kind = IssueNoPassword
-		case errors.Is(err, ErrInvalidCertificate):
-			kind = IssueBadCertificate
-		}
-
 		result.Issues = append(result.Issues, Issue{
 			Root:   root,
-			Kind:   kind,
+			Kind:   issueKind(err),
 			Reason: err.Error(),
 		})
 		return result, nil
@@ -109,6 +99,18 @@ func downloadRoot(config Config, state NSUState, root string, cnpjs []string, ta
 	}
 
 	return result, nil
+}
+
+func issueKind(err error) string {
+	switch {
+	case errors.Is(err, ErrNoCertificate):
+		return IssueNoCertificate
+	case errors.Is(err, ErrNoPasswordInName):
+		return IssueNoPassword
+	case errors.Is(err, ErrInvalidCertificate):
+		return IssueBadCertificate
+	}
+	return IssueQueryFailed
 }
 
 func downloadCNPJ(httpClient *http.Client, config Config, state NSUState, companyName, targetCNPJ string, task *Task) (int, int, error) {
@@ -271,17 +273,21 @@ type MonthFolder struct {
 	Path     string `json:"caminho"`
 	Taken    int    `json:"tomadas"`
 	Provided int    `json:"prestadas"`
+	Saved    int    `json:"salvas"` // quantas estão no disco; o resto a consulta leu só na memória
 }
 
 func summarizeMonth(companyDir string, cnpjs []string, competence string) []MonthFolder {
 	summary := make([]MonthFolder, 0, len(cnpjs))
 	for _, cnpj := range cnpjs {
 		monthDir := filepath.Join(companyDir, cnpj, competence)
+		taken := countXML(filepath.Join(monthDir, folderTaken))
+		provided := countXML(filepath.Join(monthDir, folderProvided))
 		summary = append(summary, MonthFolder{
 			CNPJ:     cnpj,
 			Path:     monthDir,
-			Taken:    countXML(filepath.Join(monthDir, folderTaken)),
-			Provided: countXML(filepath.Join(monthDir, folderProvided)),
+			Taken:    taken,
+			Provided: provided,
+			Saved:    taken + provided,
 		})
 	}
 	return summary
