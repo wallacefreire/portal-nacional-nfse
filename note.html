@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>Nota {{.Number}}</title>
+<script>
+  if (localStorage.getItem('tema') === 'escuro') document.documentElement.dataset.tema = 'escuro';
+</script>
+<style>
+  :root {
+    color-scheme: only light;
+    --fundo: #f3f5fa; --cartao: #fff; --borda: #e2e6f0; --texto: #1c2033;
+    --suave: #6b7189; --realce: #0B2A8C; --erro-fundo: #fdeaea; --erro-texto: #a52020;
+  }
+  :root[data-tema="escuro"] {
+    color-scheme: dark;
+    --fundo: #0d1016; --cartao: #151a23; --borda: #252c39; --texto: #e6e8ef;
+    --suave: #9299ad; --realce: #9db2ff; --erro-fundo: rgba(229, 72, 77, .13); --erro-texto: #ff9a9a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem 1rem;
+    font-family: system-ui, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--texto);
+    background: var(--fundo);
+  }
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 1.8rem 2rem;
+    background: var(--cartao);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+  }
+  .topo { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  h1 { margin: 0 auto 0 0; font-size: 1.35rem; }
+  .botao {
+    padding: .42rem .9rem;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--realce);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .botao:hover { border-color: var(--realce); }
+  .cancelada {
+    margin: 1rem 0 0;
+    padding: .6rem 1rem;
+    border-radius: 8px;
+    background: var(--erro-fundo);
+    color: var(--erro-texto);
+    font-weight: 650;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.1rem 1.2rem;
+    margin: 1.5rem 0 0;
+  }
+  dt { font-size: .75rem; color: var(--suave); }
+  dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+  .larga { grid-column: 1 / -1; }
+  .texto { white-space: pre-wrap; }
+  .forte { font-weight: 650; }
+  @media (max-width: 560px) { dl { grid-template-columns: 1fr 1fr; } }
+  @media print {
+    :root, :root[data-tema="escuro"] { --texto: #000; --suave: #555; --cartao: #fff; --fundo: #fff; }
+    body { padding: 0; }
+    main { border: none; padding: 0; }
+    .botao { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <h1>Nota {{.Number}}</h1>
+    <button type="button" class="botao" onclick="print()">Imprimir</button>
+    <a class="botao" href="{{.XMLLink}}">Baixar XML</a>
+  </div>
+  {{if .Cancelled}}<p class="cancelada">Cancelada</p>{{end}}
+  <dl>
+    <div><dt>Emissão</dt><dd>{{data .IssueDate}}</dd></div>
+    <div><dt>Competência</dt><dd>{{data .CompetenceDate}}</dd></div>
+    <div><dt>Local da prestação</dt><dd>{{.City}}</dd></div>
+
+    <div class="larga"><dt>Prestador</dt><dd class="forte">{{.Issuer.Name}}</dd><dd>{{.Issuer.Document}}</dd></div>
+    <div class="larga"><dt>Tomador</dt><dd class="forte">{{.Taker.Name}}</dd><dd>{{.Taker.Document}}</dd></div>
+
+    <div class="larga"><dt>Serviço</dt><dd>{{.ServiceCode}} {{.ServiceName}}</dd></div>
+    <div class="larga"><dt>Descrição</dt><dd class="texto">{{.Description}}</dd></div>
+    {{if .ExtraInfo}}<div class="larga"><dt>Informações complementares</dt><dd class="texto">{{.ExtraInfo}}</dd></div>{{end}}
+
+    <div><dt>Valor do serviço</dt><dd class="forte">{{dinheiro .Value}}</dd></div>
+    <div><dt>Retenções</dt><dd class="forte">{{dinheiro .TotalWithheld}}</dd></div>
+    <div><dt>Valor líquido</dt><dd class="forte">{{dinheiro .NetValue}}</dd></div>
+
+    <div><dt>Base do ISS</dt><dd>{{dinheiro .TaxBase}}</dd></div>
+    <div><dt>ISS{{if .Rate}} ({{.Rate}}%){{end}}</dt><dd>{{dinheiro .ISS}}</dd></div>
+    <div><dt>ISS retido</dt><dd>{{if eq .ISSWithheld "1"}}Não{{else if eq .ISSWithheld "2"}}Sim, pelo tomador{{else if eq .ISSWithheld "3"}}Sim, pelo intermediário{{else}}-{{end}}</dd></div>
+
+    {{if .WithheldINSS}}<div><dt>INSS retido</dt><dd>{{dinheiro .WithheldINSS}}</dd></div>{{end}}
+    {{if .WithheldIRRF}}<div><dt>IRRF retido</dt><dd>{{dinheiro .WithheldIRRF}}</dd></div>{{end}}
+    {{if .WithheldCSLL}}<div><dt>CSLL retida</dt><dd>{{dinheiro .WithheldCSLL}}</dd></div>{{end}}
+
+    <div class="larga"><dt>Chave de acesso</dt><dd>{{.Key}}</dd></div>
+  </dl>
+</main>
+</body>
+</html>

@@ -475,6 +475,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  a.nota {
+    margin: 0 -.6rem;
+    padding: .45rem .6rem;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a.nota:hover { background: var(--realce-fundo); }
+
   .nota.colunas {
     padding-bottom: 0;
     font-size: .75rem;
@@ -791,7 +801,11 @@ function linhaDaNota(nota) {
     texto('div', 'nota-parceiro', nota.parceiro),
     texto('div', 'nota-tipo', tipo));
 
-  const linha = texto('div', 'nota');
+  const linha = texto('a', 'nota');
+  linha.target = '_blank';
+  linha.href = '/nota?' + new URLSearchParams({
+    raiz: nota.cnpj.slice(0, 8), cnpj: nota.cnpj, competencia: nota.mesEmissao, tipo: nota.tipo, chave: nota.chave,
+  });
   linha.append(
     quem,
     texto('div', 'nota-data', formatarData(nota.emissao)),

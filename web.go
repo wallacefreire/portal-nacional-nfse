@@ -108,6 +108,10 @@ func serveWeb(config Config, address string, showPage bool) error {
 		respondJSON(w, notes)
 	})
 
+	http.HandleFunc("/nota", func(w http.ResponseWriter, r *http.Request) {
+		serveNote(w, r, companies)
+	})
+
 	http.HandleFunc("/abrir", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "Método não permitido", http.StatusMethodNotAllowed)

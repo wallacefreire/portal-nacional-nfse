@@ -143,7 +143,7 @@ O mês vem da data de emissão da NFS-e lida do próprio XML (`dhProc`), e não 
 
 O botão **Consultar** mostra a conferência descrita abaixo com as notas já salvas no computador, sem buscar novas e sem precisar do certificado.
 
-Depois do download, a tela lista as notas com competência em um mês e emissão em outro, mostrando o mês certo (o da emissão) e o mês em que podem ter sido lançadas. O programa só aponta: ele não lê nem altera o sistema contábil.
+Depois do download, a tela lista as notas com competência em um mês e emissão em outro, mostrando o mês certo (o da emissão) e o mês em que podem ter sido lançadas. O programa só aponta: ele não lê nem altera o sistema contábil. Clicar numa nota abre os dados dela em outra aba, com opção de imprimir e de baixar o XML.
 
 ---
 

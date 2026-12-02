@@ -13,6 +13,7 @@ import (
 // ReviewNote é uma nota com competência e emissão em meses diferentes: pode ter sido lançada no mês errado.
 type ReviewNote struct {
 	CNPJ            string `json:"cnpj"`
+	Key             string `json:"chave"`
 	Number          string `json:"numero"`
 	Direction       string `json:"tipo"`
 	Partner         string `json:"parceiro"`
@@ -107,6 +108,7 @@ func reviewDir(dir, cnpj, direction, month string) ([]ReviewNote, error) {
 
 		notes = append(notes, ReviewNote{
 			CNPJ:            cnpj,
+			Key:             strings.TrimSuffix(entry.Name(), ".xml"),
 			Number:          note.Number,
 			Direction:       direction,
 			Partner:         partner,
