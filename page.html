@@ -375,6 +375,14 @@
     color: var(--texto);
   }
 
+  .contagens > span { min-width: 9rem; }
+
+  .total-valor {
+    font-size: .95rem;
+    font-weight: 650;
+    color: var(--texto);
+  }
+
   .estab.vazio .contagens,
   .estab.vazio .cnpj { opacity: .6; }
 
@@ -736,6 +744,7 @@ async function mostrarMes(li) {
 
   const aviso = texto('div', 'conferir', 'Conferindo...');
   painel.replaceChildren(...pastas.map((pasta) => linhaDoMes(li, pasta, mes)), aviso);
+  if (pastas.length > 1) aviso.before(linhaDoTotal(pastas));
   if (li.dataset.aviso) painel.prepend(texto('div', 'incompleto', li.dataset.aviso));
   mostrarConferencia(li, mes, aviso, pastas.length > 1);
 }
@@ -854,7 +863,9 @@ function linhaDoMes(li, pasta, mes) {
   id.append(texto('span', 'tipo', tipoDoCNPJ(pasta.cnpj)), texto('span', 'cnpj', formatarCNPJ(pasta.cnpj)));
 
   const contagens = texto('div', 'contagens');
-  contagens.append(contagem(pasta.tomadas, 'tomadas'), contagem(pasta.prestadas, 'prestadas'));
+  contagens.append(
+    contagem(pasta.tomadas, 'tomadas', pasta.totalTomadas),
+    contagem(pasta.prestadas, 'prestadas', pasta.totalPrestadas));
 
   linha.append(id, contagens);
   if (pasta.salvas === 0) return linha;
@@ -881,12 +892,38 @@ function texto(tag, classe, conteudo) {
   return elemento;
 }
 
-function contagem(valor, rotulo) {
+function contagem(valor, rotulo, total) {
   const span = document.createElement('span');
-  const forte = document.createElement('strong');
-  forte.textContent = numero(valor);
-  span.append(forte, ' ' + rotulo);
+  span.append(texto('strong', '', numero(valor)), ' ' + rotulo);
+  if (valor === 0) return span;
+
+  span.append(texto('div', 'total-valor', total.semValor > 0 ? 'Valor indisponível' : dinheiro(total.centavos / 100)));
+  if (total.canceladas > 0) {
+    const canceladas = total.canceladas === 1 ? ' cancelada' : ' canceladas';
+    span.append(texto('div', '', 'sem ' + numero(total.canceladas) + canceladas));
+  }
   return span;
+}
+
+function somarTotais(pastas, campo) {
+  const soma = { centavos: 0, canceladas: 0, semValor: 0 };
+  for (const pasta of pastas) {
+    for (const parte in soma) soma[parte] += pasta[campo][parte];
+  }
+  return soma;
+}
+
+function linhaDoTotal(pastas) {
+  const somar = (campo) => pastas.reduce((soma, pasta) => soma + pasta[campo], 0);
+  const id = texto('div', 'estab-id');
+  id.append(texto('span', 'tipo', 'Total'));
+  const contagens = texto('div', 'contagens');
+  contagens.append(
+    contagem(somar('tomadas'), 'tomadas', somarTotais(pastas, 'totalTomadas')),
+    contagem(somar('prestadas'), 'prestadas', somarTotais(pastas, 'totalPrestadas')));
+  const linha = texto('div', 'estab');
+  linha.append(id, contagens);
+  return linha;
 }
 
 function formatarCNPJ(cnpj) {

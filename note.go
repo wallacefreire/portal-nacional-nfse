@@ -126,7 +126,11 @@ func noteCancelled(cnpjFolder, key string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	for _, path := range events {
+	return anyCancelEvent(events)
+}
+
+func anyCancelEvent(paths []string) (bool, error) {
+	for _, path := range paths {
 		content, err := os.ReadFile(path)
 		if err != nil {
 			return false, err

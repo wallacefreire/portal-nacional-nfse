@@ -90,7 +90,9 @@ func serveWeb(config Config, address string, showPage bool) error {
 		}
 
 		summary := summarizeMonth(companyDir, company.CNPJs, competence)
-		remoteNotes(company.Root).addCounts(summary, competence)
+		remote := remoteNotes(company.Root)
+		remote.addCounts(summary, competence)
+		addTotals(summary, competence, remote)
 		respondJSON(w, summary)
 	})
 

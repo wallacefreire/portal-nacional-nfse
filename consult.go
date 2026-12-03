@@ -27,7 +27,9 @@ type remoteKey struct {
 type remoteNote struct {
 	month     string
 	direction string
-	content   []byte // só nas notas com competência em outro mês, as únicas que a tela lista
+	cents     int64
+	centsErr  error
+	content  []byte // só nas notas com competência em outro mês, as únicas que a tela lista
 }
 
 var errNothingSaved = errors.New("nenhuma nota salva")
@@ -166,6 +168,7 @@ func (remote *RemoteNotes) add(document FiscalDocument, content []byte, cnpjFold
 	if _, err := os.Stat(saved); err == nil {
 		return
 	}
+	note.cents, note.centsErr = noteCents(content)
 	if monthFromTag(content, "<dCompet>") != note.month {
 		note.content = content
 	}

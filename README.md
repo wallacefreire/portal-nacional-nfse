@@ -141,6 +141,8 @@ NFSE/
 
 O mês vem da data de emissão da NFS-e lida do próprio XML (`dhProc`), e não da competência (`dCompet`), porque é pela emissão que o escritório confere as notas: uma nota emitida em novembro com competência de outubro fica em novembro. Notas baixadas quando a pasta seguia a competência são movidas para o mês certo no download seguinte daquele CNPJ, sem baixar de novo. Tomadas e prestadas ficam separadas comparando o CNPJ do prestador, que vem dentro da chave de acesso, com o CNPJ consultado. Usei o formato `AAAA-MM` para as pastas ficarem em ordem cronológica no explorador de arquivos. Os eventos, como cancelamentos, levam o NSU no nome porque chegam com a mesma chave de acesso da nota que alteram.
 
+O painel do mês mostra a quantidade e o valor total dos serviços, separados em tomadas e prestadas. Notas canceladas ou substituídas ficam fora do valor.
+
 O botão **Consultar** mostra a conferência descrita abaixo sem baixar: soma às notas já salvas as que a API ainda tem para entregar, lidas só na memória, sem gravar arquivo nem avançar o ponteiro. Se a API ou o certificado falhar, mostra o que está salvo e avisa que está incompleto.
 
 Depois do download, a tela lista as notas com competência em um mês e emissão em outro, mostrando o mês certo (o da emissão) e o mês em que podem ter sido lançadas. O programa só aponta: ele não lê nem altera o sistema contábil. Clicar numa nota abre os dados dela em outra aba, com opção de imprimir e de baixar o XML.

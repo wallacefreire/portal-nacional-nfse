@@ -274,6 +274,9 @@ type MonthFolder struct {
 	Taken    int    `json:"tomadas"`
 	Provided int    `json:"prestadas"`
 	Saved    int    `json:"salvas"` // quantas estão no disco; o resto a consulta leu só na memória
+
+	TakenTotal    MonthTotal `json:"totalTomadas"`
+	ProvidedTotal MonthTotal `json:"totalPrestadas"`
 }
 
 func summarizeMonth(companyDir string, cnpjs []string, competence string) []MonthFolder {
