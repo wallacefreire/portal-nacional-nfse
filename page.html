@@ -580,6 +580,17 @@
 
   {{end}}
   </ul>
+  <template id="modelo-linha">
+    <li>
+      <span class="nome"></span>
+      <span class="ligada">ligada</span>
+        <span class="direita">
+        <span class="raiz"></span>
+        <button type="button" class="botao-mes consultar">Consultar</button>
+        <button type="button" class="acao">Baixar</button>
+      </span>
+    </li>
+  </template>
 </main>
 
 <script>
@@ -650,11 +661,15 @@ async function marcarLigadas() {
     return; // servidor reiniciando: tento no próximo tique
   }
 
-  const chave = ligadas.join(',');
+  const chave = ligadas.map((empresa) => empresa.raiz).join(',');
   if (chave === ligadasAgora) return; // nada mudou, não remexo a lista
   ligadasAgora = chave;
 
-  const ligada = new Set(ligadas);
+  for (const empresa of ligadas) {
+    if (!itens.some((li) => li.dataset.raiz === empresa.raiz)) incluirEmpresa(empresa);
+  }
+
+  const ligada = new Set(ligadas.map((empresa) => empresa.raiz));
   for (const li of itens) li.classList.toggle('ativa', ligada.has(li.dataset.raiz));
 
   const ativas = itens.filter((li) => ligada.has(li.dataset.raiz));
@@ -662,8 +677,23 @@ async function marcarLigadas() {
   for (const li of ativas.concat(resto)) lista.appendChild(li); // ativas no topo, resto na ordem original
 }
 
-marcarLigadas();
-setInterval(marcarLigadas, 3000);
+// Empresa ligada que não está no CSV (cliente novo) ganha linha com o nome do certificado,
+// na posição alfabética, para continuar no lugar certo quando for desligada.
+function incluirEmpresa(empresa) {
+  const li = document.getElementById('modelo-linha').content.firstElementChild.cloneNode(true);
+  li.dataset.raiz = empresa.raiz;
+  li.dataset.busca = `${empresa.nome} ${empresa.raiz}`;
+  li.querySelector('.nome').textContent = empresa.nome;
+  li.querySelector('.raiz').textContent = empresa.raiz;
+  prepararLinha(li);
+
+  const depois = itens.findIndex((outra) => outra.querySelector('.nome').textContent > empresa.nome);
+  itens.splice(depois === -1 ? itens.length : depois, 0, li);
+  lista.appendChild(li);
+  filtrar();
+}
+
+
 
 function mostrar(acao, texto, situacao) {
   acao.textContent = texto;
@@ -1008,7 +1038,7 @@ async function copiarTexto(conteudo) {
   campo.remove();
 }
 
-for (const li of itens) {
+function prepararLinha(li) {
   li.querySelector('.consultar').addEventListener('click', () => consultar(li));
 
   // Só o botão baixa: com a linha inteira clicável, errar o Consultar por pouco disparava o download.
@@ -1030,6 +1060,12 @@ for (const li of itens) {
     acompanhar(li);
   });
 }
+
+for (const li of itens) prepararLinha(li);
+
+// No fim do script, para a primeira linha incluída já achar todas as constantes inicializadas.
+marcarLigadas();
+setInterval(marcarLigadas, 3000);
 
 </script>
 </body>

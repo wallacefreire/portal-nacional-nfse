@@ -177,10 +177,26 @@ func belongsToRoot(commonName, root string) bool {
 	return len(root) == 8 && rootOf(commonName) == root
 }
 
-// activeRoots devolve as raízes dos e-CNPJ que estão no repositório do Windows do usuário.
+// companyOf monta a empresa a partir do nome do e-CNPJ ("EMPRESA LTDA:11111111000191"),
+// para a que está ligada no CertiSeguro e ainda não entrou no CSV. Só conhece o CNPJ
+// do certificado: as filiais dela só aparecem quando ela entrar no CSV.
+func companyOf(commonName string) *Company {
+	root := rootOf(commonName)
+	if root == "" {
+		return nil
+	}
+	separator := strings.LastIndex(commonName, ":")
+	name := strings.TrimSpace(commonName[:separator])
+	if name == "" {
+		name = root
+	}
+	return &Company{Name: name, Root: root, CNPJs: []string{commonName[separator+1:]}}
+}
+
+// activeCompanies devolve as empresas dos e-CNPJ que estão no repositório do Windows do usuário.
 // O CertiSeguro deixa lá só a empresa ligada, então em geral é uma. Lê apenas o nome,
 // não toca na chave privada, então não dispara 2FA. Sem repositório, devolve lista vazia.
-func activeRoots() []string {
+func activeCompanies() []*Company {
 	name, err := syscall.UTF16PtrFromString("MY")
 	if err != nil {
 		return nil
@@ -192,17 +208,17 @@ func activeRoots() []string {
 	defer syscall.CertCloseStore(store, 0)
 
 	seen := map[string]bool{}
-	var roots []string
+	var companies []*Company
 	for context, err := syscall.CertEnumCertificatesInStore(store, nil); err == nil && context != nil; context, err = syscall.CertEnumCertificatesInStore(store, context) {
 		encoded := unsafe.Slice(context.EncodedCert, context.Length)
 		leaf, err := x509.ParseCertificate(encoded)
 		if err != nil {
 			continue
 		}
-		if root := rootOf(leaf.Subject.CommonName); root != "" && !seen[root] {
-			seen[root] = true
-			roots = append(roots, root)
+		if company := companyOf(leaf.Subject.CommonName); company != nil && !seen[company.Root] {
+			seen[company.Root] = true
+			companies = append(companies, company)
 		}
 	}
-	return roots
+	return companies
 }

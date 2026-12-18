@@ -28,6 +28,36 @@ func TestBelongsToRoot(t *testing.T) {
 	}
 }
 
+func TestCompanyOf(t *testing.T) {
+	company := companyOf("EMPRESA NOVA LTDA:44444444000144")
+	if company == nil || company.Name != "EMPRESA NOVA LTDA" || company.Root != "44444444" ||
+		len(company.CNPJs) != 1 || company.CNPJs[0] != "44444444000144" {
+		t.Errorf("companyOf deu %+v", company)
+	}
+	if company := companyOf("JOAO EXEMPLO:11111111111"); company != nil {
+		t.Errorf("e-CPF não é empresa, veio %+v", company)
+	}
+	if company := companyOf(":44444444000144"); company == nil || company.Name != "44444444" {
+		t.Errorf("sem nome, esperava a raiz no lugar, veio %+v", company)
+	}
+}
+
+func TestCatalogKeepsCSVCompany(t *testing.T) {
+	fromCSV := &Company{Name: "DO CSV", Root: "44444444", CNPJs: []string{"44444444000144", "44444444000225"}}
+	catalog := newCatalog(map[string]*Company{fromCSV.Root: fromCSV})
+
+	catalog.add(companyOf("NOME DO CERTIFICADO:44444444000144"))
+	catalog.add(companyOf("ALFA NOVA LTDA:55555555000155"))
+
+	if catalog.find("44444444") != fromCSV {
+		t.Error("o certificado não pode trocar a empresa do CSV, que tem as filiais")
+	}
+	list := catalog.sorted()
+	if len(list) != 2 || list[0].Name != "ALFA NOVA LTDA" {
+		t.Errorf("esperava a nova na lista, em ordem de nome: %+v", list)
+	}
+}
+
 func TestCompanyNotActiveAsksForCertiSeguro(t *testing.T) {
 	dir := t.TempDir()
 	for _, certDir := range []string{"", dir, filepath.Join(dir, "nao-existe")} {

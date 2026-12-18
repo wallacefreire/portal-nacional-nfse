@@ -13,7 +13,7 @@ func TestServeNote(t *testing.T) {
 	cnpj := "11111111000191"
 	key := strings.Repeat("1", 50)
 	company := &Company{Root: "11111111", Name: "EMPRESA FICTICIA", CNPJs: []string{cnpj}}
-	companies := map[string]*Company{company.Root: company}
+	companies := newCatalog(map[string]*Company{company.Root: company})
 	companyDir := t.TempDir()
 
 	tasks[company.Root] = &Task{Root: company.Root, Status: "pronto", Folder: companyDir}
@@ -31,7 +31,7 @@ func TestServeNote(t *testing.T) {
 
 	get := func(query string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
-		serveNote(w, httptest.NewRequest(http.MethodGet, "/nota?raiz=11111111&competencia=2026-11&"+query, nil), companies)
+		serveNote(w, httptest.NewRequest(http.MethodGet, "/nota?raiz=11111111&competencia=2026-11&"+query, nil), companies.find)
 		return w
 	}
 	valid := "cnpj=" + cnpj + "&tipo=tomadas&chave=" + key

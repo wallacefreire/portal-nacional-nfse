@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"time"
 )
 
@@ -34,14 +33,11 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 		return err
 	}
 
-	list := make([]*Company, 0, len(companies))
-	for _, company := range companies {
-		list = append(list, company)
-	}
-	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+	catalog := newCatalog(companies)
+	find := catalog.find
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if err := page.Execute(w, list); err != nil {
+		if err := page.Execute(w, catalog.sorted()); err != nil {
 			log.Println("erro ao montar a página:", err)
 		}
 	})
@@ -52,7 +48,7 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 			return
 		}
 
-		company := companies[r.URL.Query().Get("raiz")]
+		company := find(r.URL.Query().Get("raiz"))
 		if company == nil {
 			http.Error(w, "Empresa não encontrada", http.StatusNotFound)
 			return
@@ -73,7 +69,7 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 			return
 		}
 
-		company := companies[r.URL.Query().Get("raiz")]
+		company := find(r.URL.Query().Get("raiz"))
 		if company == nil {
 			http.Error(w, "Empresa não encontrada", http.StatusNotFound)
 			return
@@ -89,7 +85,7 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 	})
 
 	http.HandleFunc("/mes", func(w http.ResponseWriter, r *http.Request) {
-		company, companyDir, competence, ok := monthRequest(w, r, companies)
+		company, companyDir, competence, ok := monthRequest(w, r, find)
 		if !ok {
 			return
 		}
@@ -102,7 +98,7 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 	})
 
 	http.HandleFunc("/conferir", func(w http.ResponseWriter, r *http.Request) {
-		company, companyDir, month, ok := monthRequest(w, r, companies)
+		company, companyDir, month, ok := monthRequest(w, r, find)
 		if !ok {
 			return
 		}
@@ -124,7 +120,7 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 	})
 
 	http.HandleFunc("/nota", func(w http.ResponseWriter, r *http.Request) {
-		serveNote(w, r, companies)
+		serveNote(w, r, find)
 	})
 
 	http.HandleFunc("/abrir", func(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +129,7 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 			return
 		}
 
-		company, companyDir, competence, ok := monthRequest(w, r, companies)
+		company, companyDir, competence, ok := monthRequest(w, r, find)
 		if !ok {
 			return
 		}
@@ -154,14 +150,16 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	// Empresa ligada no CertiSeguro que não está no CSV entra na lista com o nome do
+	// certificado: cliente novo aparece sozinho, sem esperar alguém atualizar o CSV.
 	http.HandleFunc("/ativa", func(w http.ResponseWriter, r *http.Request) {
-		known := make([]string, 0, 1)
-		for _, root := range activeRoots() {
-			if companies[root] != nil {
-				known = append(known, root)
-			}
+		active := make([]ActiveCompany, 0, 1)
+		for _, company := range activeCompanies() {
+			catalog.add(company)
+			company = catalog.find(company.Root)
+			active = append(active, ActiveCompany{Root: company.Root, Name: company.Name, Establishments: len(company.CNPJs)})
 		}
-		respondJSON(w, known)
+		respondJSON(w, active)
 	})
 
 	http.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
@@ -214,9 +212,17 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 	return http.Serve(listener, nil)
 }
 
-func monthRequest(w http.ResponseWriter, r *http.Request, companies map[string]*Company) (*Company, string, string, bool) {
+// ActiveCompany é o que o /ativa devolve: o bastante para a página montar a linha
+// de uma empresa que ainda não estava nela.
+type ActiveCompany struct {
+	Root           string `json:"raiz"`
+	Name           string `json:"nome"`
+	Establishments int    `json:"estab"`
+}
+
+func monthRequest(w http.ResponseWriter, r *http.Request, find func(string) *Company) (*Company, string, string, bool) {
 	root := r.URL.Query().Get("raiz")
-	company := companies[root]
+	company := find(root)
 	if company == nil {
 		http.Error(w, "Empresa não encontrada", http.StatusNotFound)
 		return nil, "", "", false

@@ -4,7 +4,9 @@ import (
 	"encoding/csv"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -74,6 +76,44 @@ func readCompanies(path string) (map[string]*Company, error) {
 	}
 
 	return companies, nil
+}
+
+// Catalog é a lista de empresas da tela: a do CSV, mais as que forem ligadas no CertiSeguro
+// sem estar nele. As rotas leem enquanto o /ativa acrescenta, por isso o mutex.
+type Catalog struct {
+	mu        sync.RWMutex
+	companies map[string]*Company
+}
+
+func newCatalog(companies map[string]*Company) *Catalog {
+	return &Catalog{companies: companies}
+}
+
+func (c *Catalog) find(root string) *Company {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.companies[root]
+}
+
+// add acrescenta a empresa se a raiz ainda não existe. A do CSV sempre ganha: ela tem as filiais.
+func (c *Catalog) add(company *Company) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.companies[company.Root] == nil {
+		c.companies[company.Root] = company
+	}
+}
+
+// sorted devolve as empresas em ordem de nome, que é a ordem da tela.
+func (c *Catalog) sorted() []*Company {
+	c.mu.RLock()
+	list := make([]*Company, 0, len(c.companies))
+	for _, company := range c.companies {
+		list = append(list, company)
+	}
+	c.mu.RUnlock()
+	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+	return list
 }
 
 func onlyDigits(s string) string {

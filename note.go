@@ -60,8 +60,8 @@ type noteParty struct {
 // cancelEvents são os eventos que tiram a nota de circulação: cancelamento, substituição, deferido e de ofício.
 var cancelEvents = []string{"<e101101", "<e105102", "<e105104", "<e305101"}
 
-func serveNote(w http.ResponseWriter, r *http.Request, companies map[string]*Company) {
-	company, companyDir, month, ok := monthRequest(w, r, companies)
+func serveNote(w http.ResponseWriter, r *http.Request, find func(string) *Company) {
+	company, companyDir, month, ok := monthRequest(w, r, find)
 	if !ok {
 		return
 	}
