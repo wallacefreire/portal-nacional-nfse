@@ -87,13 +87,16 @@ cp config.exemplo.json config.json
   "xmlBaseDir":      "",
   "estadoPath":      "",
   "endereco":       "",
-  "atualizacaoExe":  ""
+  "atualizacaoExe":  "",
+  "doctracker":      ""
 }
 ```
 
 Os campos deixados vazios assumem valores padrão e criam as pastas sozinhos: `~/Documents/NFSE` para os XMLs, `~/Documents/NFSE/_controle/nsu.json` para o ponteiro e `localhost:8080` para a interface. Isso permite rodar numa máquina nova sem configurar nada.
 
 `atualizacaoExe` é opcional: o caminho de um `portalnacional.exe` numa pasta compartilhada. Preenchido, o programa confere esse arquivo ao abrir e a cada hora e, se for uma versão diferente, se troca por ela e reinicia sozinho. Assim uma atualização chega a todas as máquinas copiando o exe para um lugar só.
+
+`doctracker` é opcional e serve para a máquina em que várias pessoas trabalham ao mesmo tempo, cada uma na sua sessão de área de trabalho remota. Nela `localhost` é o mesmo para todas, então uma porta fixa faria todo mundo cair na tela de quem abriu primeiro. Com o endereço do sistema interno preenchido (por exemplo `http://localhost:8095`), `endereco` é ignorado: cada pessoa tem a própria instância, numa porta livre escolhida pelo Windows e acessível só de dentro da máquina, e o programa avisa essa porta ao sistema interno a cada 30 segundos, para o link de lá abrir a tela certa. A porta não é proteção: o programa não tem login, e outro usuário da mesma máquina que a descubra consegue abrir a tela.
 
 O `config.json` não vai para o controle de versão, porque contém caminhos internos. O arquivo `clientes.exemplo.csv` mostra o formato esperado da lista de empresas.
 

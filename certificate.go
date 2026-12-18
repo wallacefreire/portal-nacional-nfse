@@ -32,6 +32,10 @@ func clientForRoot(config Config, root string) (*http.Client, *x509.Certificate,
 	}
 
 	clientCert, companyCert, err := loadCertificate(certPath, certPassword, config.ConvertedDir)
+	if errors.Is(err, exec.ErrNotFound) {
+		return nil, nil, fmt.Errorf("%w da raiz %s: confira a senha no nome do arquivo; se estiver certa, "+
+			"o certificado precisa ser convertido e falta o PowerShell 7 neste computador", ErrInvalidCertificate, root)
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w da raiz %s (confira a senha no nome do arquivo)",
 			ErrInvalidCertificate, root)
@@ -176,7 +180,7 @@ func convertWithWindows(originalPath, cachePath, password string) error {
 
 	cmd := exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command", script)
 	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("powershell falhou: %v: %s", err, string(output))
+		return fmt.Errorf("powershell falhou: %w: %s", err, string(output))
 	}
 	return nil
 }

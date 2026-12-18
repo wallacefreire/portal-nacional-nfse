@@ -3,6 +3,8 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net"
@@ -23,8 +25,11 @@ var pageHTML string
 
 var page = template.Must(template.New("page").Parse(pageHTML))
 
-func serveWeb(config Config, address string, showPage bool) error {
+func serveWeb(config Config, address string, instance *Instance, showPage bool) error {
 	companies, err := loadCompanies(config.ClientsCSV)
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("Não achei a lista de clientes. Abra o Google Drive, espere ele carregar e abra o Portal de novo.\n\n%w", err)
+	}
 	if err != nil {
 		return err
 	}
@@ -163,6 +168,10 @@ func serveWeb(config Config, address string, showPage bool) error {
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(logoPNG)
 	})
+
+	if instance != nil {
+		return instance.serve(config, showPage)
+	}
 
 	url := "http://" + address
 
