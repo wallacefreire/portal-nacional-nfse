@@ -154,6 +154,16 @@ func serveWeb(config Config, address string, instance *Instance, showPage bool) 
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	http.HandleFunc("/ativa", func(w http.ResponseWriter, r *http.Request) {
+		known := make([]string, 0, 1)
+		for _, root := range activeRoots() {
+			if companies[root] != nil {
+				known = append(known, root)
+			}
+		}
+		respondJSON(w, known)
+	})
+
 	http.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
 		task := readTask(r.URL.Query().Get("raiz"))
 		if task == nil {

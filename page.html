@@ -243,6 +243,24 @@
     box-shadow: var(--sombra-alta);
   }
 
+  li.ativa {
+    border-color: var(--ok-borda);
+    border-left: 4px solid var(--ok-texto);
+    background: var(--ok-fundo);
+  }
+
+  .ligada {
+    display: none;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--ok-texto);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-left: .5rem;
+  }
+
+  li.ativa .ligada { display: inline; }
+
   .nome {
     font-weight: 600;
     min-width: 0;
@@ -552,6 +570,7 @@
   {{range .}}
     <li data-busca="{{.Name}} {{.Root}}" data-raiz="{{.Root}}">
       <span class="nome">{{.Name}}</span>
+      <span class="ligada">ligada</span>
         <span class="direita">
         <span class="raiz">{{.Root}}{{if gt (len .CNPJs) 1}}<span class="filiais">{{len .CNPJs}} estab.</span>{{end}}</span>
         <button type="button" class="botao-mes consultar">Consultar</button>
@@ -609,6 +628,42 @@ busca.addEventListener('keydown', (evento) => {
   if (evento.key === 'Escape') limparBusca();
 });
 filtrar();
+
+// Empresa ligada no CertiSeguro sobe para o topo, marcada em verde. O Portal pergunta
+// sozinho a cada 3s qual está ligada, então ligar outra reordena sem precisar de F5.
+const lista = document.getElementById('lista');
+let ligadasAgora = '';
+
+function algumOcupado() {
+  return itens.some((li) => li.dataset.ocupado === 'sim');
+}
+
+async function marcarLigadas() {
+  if (algumOcupado()) return; // não mexo na lista no meio de um download/consulta
+
+  let ligadas = [];
+  try {
+    const resposta = await fetch('/ativa');
+    if (!resposta.ok) return;
+    ligadas = await resposta.json();
+  } catch (erro) {
+    return; // servidor reiniciando: tento no próximo tique
+  }
+
+  const chave = ligadas.join(',');
+  if (chave === ligadasAgora) return; // nada mudou, não remexo a lista
+  ligadasAgora = chave;
+
+  const ligada = new Set(ligadas);
+  for (const li of itens) li.classList.toggle('ativa', ligada.has(li.dataset.raiz));
+
+  const ativas = itens.filter((li) => ligada.has(li.dataset.raiz));
+  const resto = itens.filter((li) => !ligada.has(li.dataset.raiz));
+  for (const li of ativas.concat(resto)) lista.appendChild(li); // ativas no topo, resto na ordem original
+}
+
+marcarLigadas();
+setInterval(marcarLigadas, 3000);
 
 function mostrar(acao, texto, situacao) {
   acao.textContent = texto;

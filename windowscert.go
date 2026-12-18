@@ -163,8 +163,46 @@ func acquireKey(context *syscall.CertContext, leaf *x509.Certificate) (*windowsK
 	return key, nil
 }
 
-// belongsToRoot lê o CNPJ do fim do nome do e-CNPJ ("EMPRESA:11111111000191"). CPF, de 11 dígitos, fica de fora.
-func belongsToRoot(commonName, root string) bool {
+// rootOf lê a raiz de 8 dígitos do CNPJ no fim do nome do e-CNPJ ("EMPRESA:11111111000191").
+// CPF, de 11 dígitos, e nome sem CNPJ devolvem "".
+func rootOf(commonName string) string {
 	cnpj := commonName[strings.LastIndex(commonName, ":")+1:]
-	return len(root) == 8 && len(cnpj) == 14 && onlyDigits(cnpj) == cnpj && strings.HasPrefix(cnpj, root)
+	if len(cnpj) != 14 || onlyDigits(cnpj) != cnpj {
+		return ""
+	}
+	return cnpj[:8]
+}
+
+func belongsToRoot(commonName, root string) bool {
+	return len(root) == 8 && rootOf(commonName) == root
+}
+
+// activeRoots devolve as raízes dos e-CNPJ que estão no repositório do Windows do usuário.
+// O CertiSeguro deixa lá só a empresa ligada, então em geral é uma. Lê apenas o nome,
+// não toca na chave privada, então não dispara 2FA. Sem repositório, devolve lista vazia.
+func activeRoots() []string {
+	name, err := syscall.UTF16PtrFromString("MY")
+	if err != nil {
+		return nil
+	}
+	store, err := syscall.CertOpenSystemStore(0, name)
+	if err != nil {
+		return nil
+	}
+	defer syscall.CertCloseStore(store, 0)
+
+	seen := map[string]bool{}
+	var roots []string
+	for context, err := syscall.CertEnumCertificatesInStore(store, nil); err == nil && context != nil; context, err = syscall.CertEnumCertificatesInStore(store, context) {
+		encoded := unsafe.Slice(context.EncodedCert, context.Length)
+		leaf, err := x509.ParseCertificate(encoded)
+		if err != nil {
+			continue
+		}
+		if root := rootOf(leaf.Subject.CommonName); root != "" && !seen[root] {
+			seen[root] = true
+			roots = append(roots, root)
+		}
+	}
+	return roots
 }
