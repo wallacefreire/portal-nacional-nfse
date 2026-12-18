@@ -31,7 +31,7 @@ Na máquina de quem opera, o programa é um executável único e sem argumento n
 O ADN não aceita consulta por data. Ele funciona como uma caixa postal numerada: cada documento destinado a um CNPJ recebe um número sequencial (o NSU), e a única pergunta possível é "o que chegou depois do NSU X?".
 
 ```
-1. Abre o certificado .pfx (convertendo o formato se precisar)
+1. Usa o certificado da empresa instalado no Windows ou, se não houver, abre o .pfx (convertendo o formato se precisar)
 2. Autentica no ADN por TLS mútuo, usando o certificado como credencial
 3. Pede lotes a partir do último NSU lido      ── repete até acabar
 4. Cada documento vem compactado em gzip e codificado em base64
@@ -46,6 +46,8 @@ A primeira execução de uma empresa traz o histórico inteiro. As seguintes tra
 ## Decisões técnicas
 
 **Certificados em BER que o Go não lê.** Os certificados ICP-Brasil mais antigos vêm codificados em BER, e a biblioteca padrão do Go só aceita DER. Tentei escrever um conversor em Go, mas não funcionou: esses arquivos têm várias camadas de BER aninhadas, e o conversor genérico corrompia o resultado. Resolvi chamando o PowerShell para reimportar e reexportar o certificado, já que o Windows regrava em DER. O resultado vai para um cache, então a conversão acontece uma vez só por certificado.
+
+**Usar um certificado sem ter a chave.** Gerenciadores de certificado instalam no Windows só a empresa que a pessoa liga, com a chave marcada como não exportável. O TLS do Go aceita qualquer chave que implemente `crypto.Signer`, então o programa entrega uma que repassa cada assinatura para o Windows (`NCryptSignHash`). A chave nunca passa pelo programa, e nenhuma dependência nova foi necessária.
 
 **Baixar filiais com o certificado da matriz.** O e-CNPJ da matriz vale para a pessoa jurídica inteira. A API tem um parâmetro opcional chamado `cnpjConsulta`, e com ele dá para pedir as notas de uma filial estando autenticado como matriz. Cada estabelecimento tem numeração de NSU própria, então cada um precisa do seu ponteiro.
 
@@ -66,7 +68,7 @@ A primeira execução de uma empresa traz o histórico inteiro. As seguintes tra
 ## Requisitos
 
 - Go 1.21 ou superior
-- Certificado digital A1 (`.pfx` ou `.p12`)
+- Certificado digital A1, instalado no repositório do Windows do usuário ou em arquivo (`.pfx` ou `.p12`)
 - PowerShell 7 (`pwsh`), usado apenas para reconverter certificados em BER. Certificados já em DER, ou já convertidos no cache, não precisam.
 
 ---

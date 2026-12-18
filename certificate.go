@@ -26,7 +26,21 @@ var ErrNoPasswordInName = errors.New("senha não encontrada no nome do certifica
 var ErrInvalidCertificate = errors.New("não foi possível abrir o certificado")
 
 func clientForRoot(config Config, root string) (*http.Client, *x509.Certificate, error) {
+	active, leaf, err := activeCertificate(root)
+	if err != nil {
+		log.Printf("certificado do Windows para a raiz %s: %v", root, err)
+		return nil, nil, fmt.Errorf("%w da raiz %s pelo Windows: desligue e ligue a empresa no CertiSeguro",
+			ErrInvalidCertificate, root)
+	}
+	if leaf != nil {
+		return newHTTPClient(active), leaf, nil
+	}
+
 	certPath, certPassword, err := findCertificate(config.CertificatesDir, root)
+	if errors.Is(err, ErrNoCertificate) || errors.Is(err, os.ErrNotExist) {
+		return nil, nil, fmt.Errorf("%w para a raiz %s: ligue a empresa no CertiSeguro e tente de novo",
+			ErrNoCertificate, root)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -144,17 +158,23 @@ func tryLoadPFX(path, password string) (tls.Certificate, *x509.Certificate, erro
 	// conexão com "tls: handshake failure". Nesse caso, a cadeia é montada
 	// pelo repositório do Windows, que já conhece as autoridades ICP-Brasil.
 	if len(authorities) == 0 {
-		chains, err := leaf.Verify(x509.VerifyOptions{
-			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
-		})
-		if err == nil && len(chains) > 0 {
-			for _, authority := range chains[0][1:] {
-				cert.Certificate = append(cert.Certificate, authority.Raw)
-			}
-		}
+		cert.Certificate = withAuthorities(leaf)
 	}
 
 	return cert, leaf, nil
+}
+
+func withAuthorities(leaf *x509.Certificate) [][]byte {
+	certificates := [][]byte{leaf.Raw}
+	chains, err := leaf.Verify(x509.VerifyOptions{
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
+	})
+	if err == nil && len(chains) > 0 {
+		for _, authority := range chains[0][1:] {
+			certificates = append(certificates, authority.Raw)
+		}
+	}
+	return certificates
 }
 
 func isNewer(cachePath, originalPath string) bool {

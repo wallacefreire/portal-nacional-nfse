@@ -29,7 +29,7 @@ type Result struct {
 }
 
 const (
-	IssueNoCertificate  = "Sem certificado"
+	IssueNoCertificate  = "Ligue no CertiSeguro"
 	IssueExpired        = "Certificado vencido"
 	IssueQueryFailed    = "Falha na consulta"
 	IssueNoPassword     = "Senha não cadastrada"
