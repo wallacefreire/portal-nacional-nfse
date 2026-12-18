@@ -685,6 +685,12 @@ function incluirEmpresa(empresa) {
   li.dataset.busca = `${empresa.nome} ${empresa.raiz}`;
   li.querySelector('.nome').textContent = empresa.nome;
   li.querySelector('.raiz').textContent = empresa.raiz;
+  // Sem o aviso, a linha parece completa, mas só a matriz é baixada.
+  const aviso = document.createElement('span');
+  aviso.className = 'filiais';
+  aviso.textContent = 'fora do CSV, só matriz';
+  aviso.title = 'As filiais só são baixadas depois que a empresa entrar no Clientes.csv';
+  li.querySelector('.raiz').append(aviso);
   prepararLinha(li);
 
   const depois = itens.findIndex((outra) => outra.querySelector('.nome').textContent > empresa.nome);
