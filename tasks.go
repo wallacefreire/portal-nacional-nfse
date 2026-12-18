@@ -31,13 +31,16 @@ var (
 	tasks      = map[string]*Task{}
 )
 
-func startDownload(config Config, company *Company, competence string) (*Task, error) {
+func startDownload(config Config, catalog *Catalog, company *Company, competence string) (*Task, error) {
 	task, err := reserveTask(company)
 	if err != nil {
 		return nil, err
 	}
 	clone := *task
-	go runDownload(config, company, task, competence)
+	go func() {
+		company := catalog.refreshBranches(config, company)
+		runDownload(config, company, task, competence)
+	}()
 	return &clone, nil
 }
 

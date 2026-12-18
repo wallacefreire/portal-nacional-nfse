@@ -25,15 +25,13 @@ var pageHTML string
 var page = template.Must(template.New("page").Parse(pageHTML))
 
 func serveWeb(config Config, address string, showPage bool) error {
-	companies, err := loadCompanies(config.ClientsCSV)
+	catalog, err := openCatalog(config)
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("Não achei a lista de clientes. Abra o Google Drive, espere ele carregar e abra o Portal de novo.\n\n%w", err)
+		return fmt.Errorf("Não achei a lista de clientes, que só é lida na primeira vez. Abra o Google Drive, espere ele carregar e abra o Portal de novo.\n\n%w", err)
 	}
 	if err != nil {
 		return err
 	}
-
-	catalog := newCatalog(companies)
 	find := catalog.find
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +52,7 @@ func serveWeb(config Config, address string, showPage bool) error {
 			return
 		}
 
-		task, err := startDownload(config, company, r.URL.Query().Get("competencia"))
+		task, err := startDownload(config, catalog, company, r.URL.Query().Get("competencia"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
@@ -75,7 +73,7 @@ func serveWeb(config Config, address string, showPage bool) error {
 			return
 		}
 
-		task, err := startConsult(config, company)
+		task, err := startConsult(config, catalog, company)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return

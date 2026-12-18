@@ -20,7 +20,7 @@ Este programa cobre essa parte: busca os XMLs direto da API oficial e deixa os a
 
 Quem opera o programa no dia a dia são auxiliares contábeis, então linha de comando não serve. O comando `--tela` sobe um servidor local e a pessoa trabalha pelo navegador: busca a empresa pelo nome ou CNPJ, clica, e vê quantas notas vieram e em que pasta foram salvas.
 
-A lista é montada a partir de um CSV de clientes, agrupada pela raiz do CNPJ. Assim um clique baixa a matriz e todas as filiais da mesma empresa.
+A lista é agrupada pela raiz do CNPJ, então um clique baixa a matriz e todas as filiais da mesma empresa. Ela nasce de um CSV de clientes, importado uma única vez, e depois se mantém sozinha: a empresa ligada no gerenciador de certificados entra com o nome do certificado, e as filiais são descobertas na própria API.
 
 Na máquina de quem opera, o programa é um executável único e sem argumento nenhum: duplo clique abre a tela no navegador, sem janela de terminal. Ele procura o `config.json` ao lado do próprio executável e escreve o log num arquivo na mesma pasta, porque sem console não haveria onde ler mensagem alguma. Erro na subida aparece numa caixa do Windows.
 
@@ -48,6 +48,8 @@ A primeira execução de uma empresa traz o histórico inteiro. As seguintes tra
 **Certificados em BER que o Go não lê.** Os certificados ICP-Brasil mais antigos vêm codificados em BER, e a biblioteca padrão do Go só aceita DER. Tentei escrever um conversor em Go, mas não funcionou: esses arquivos têm várias camadas de BER aninhadas, e o conversor genérico corrompia o resultado. Resolvi chamando o PowerShell para reimportar e reexportar o certificado, já que o Windows regrava em DER. O resultado vai para um cache, então a conversão acontece uma vez só por certificado.
 
 **Usar um certificado sem ter a chave.** Gerenciadores de certificado instalam no Windows só a empresa que a pessoa liga, com a chave marcada como não exportável. O TLS do Go aceita qualquer chave que implemente `crypto.Signer`, então o programa entrega uma que repassa cada assinatura para o Windows (`NCryptSignHash`). A chave nunca passa pelo programa, e nenhuma dependência nova foi necessária. A tela lê só o nome dos certificados instalados (o que não pede senha) para pôr a empresa ligada no topo da lista, e inclui na lista a que ainda não está no cadastro, com o nome do certificado.
+
+**Descobrir as filiais sem cadastro.** O certificado traz só o CNPJ da matriz, e a API não lista os estabelecimentos de uma raiz. Então o programa monta os CNPJs 0001, 0002, 0003... (calculando os dígitos verificadores) e pergunta à API se cada um tem documento, parando depois de 10 números vazios seguidos. Erro de rede ou limite de requisições não conta como "não existe": a busca para e tenta de novo depois. Conferido contra o cadastro antigo, achou todas as filiais com nota e nenhuma a mais.
 
 **Baixar filiais com o certificado da matriz.** O e-CNPJ da matriz vale para a pessoa jurídica inteira. A API tem um parâmetro opcional chamado `cnpjConsulta`, e com ele dá para pedir as notas de uma filial estando autenticado como matriz. Cada estabelecimento tem numeração de NSU própria, então cada um precisa do seu ponteiro.
 
@@ -97,7 +99,7 @@ Os campos deixados vazios assumem valores padrão e criam as pastas sozinhos: `~
 
 `atualizacaoExe` é opcional: o caminho de um `portalnacional.exe` numa pasta compartilhada. Preenchido, o programa confere esse arquivo ao abrir e a cada hora e, se for uma versão diferente, se troca por ela e reinicia sozinho. Assim uma atualização chega a todas as máquinas copiando o exe para um lugar só.
 
-O `config.json` não vai para o controle de versão, porque contém caminhos internos. O arquivo `clientes.exemplo.csv` mostra o formato esperado da lista de empresas.
+O `config.json` não vai para o controle de versão, porque contém caminhos internos. O arquivo `clientes.exemplo.csv` mostra o formato do CSV, lido só na primeira vez; depois a lista vive em `empresas.json`, ao lado do `nsu.json`.
 
 ---
 
@@ -106,8 +108,8 @@ O `config.json` não vai para o controle de versão, porque contém caminhos int
 ```bash
 go run . --tela                          # interface web em http://localhost:8080
 go run . --segundo-plano                 # a mesma tela sem abrir o navegador (usado ao ligar o Windows)
-go run . --empresa <raiz8> [cnpj14...]   # uma empresa; sem CNPJ, lê os do CSV
-go run . --todas [limite]                # todas as empresas do CSV
+go run . --empresa <raiz8> [cnpj14...]   # uma empresa; sem CNPJ, usa os da lista
+go run . --todas [limite]                # todas as empresas da lista
 go run . --scan                          # lista os certificados encontrados
 go run . --cert <raiz8>                  # mostra o certificado de uma raiz
 go run . --resetar <raiz8|cnpj14>        # apaga o ponteiro e força rebaixar tudo
@@ -156,7 +158,7 @@ Depois do download, a tela lista as notas com competência em um mês e emissão
 - A API não filtra por data, então a filtragem por mês precisa ser feita depois, sobre os XMLs já baixados.
 - Notas emitidas e recebidas chegam misturadas. Para separar é preciso comparar o CNPJ do prestador, que está dentro da chave de acesso, com o CNPJ consultado.
 - Só um download por vez. O arquivo de ponteiro é único, e duas execuções ao mesmo tempo sobrescreveriam o registro uma da outra.
-- A lista de filiais vem do CSV. O programa não descobre estabelecimentos sozinho.
+- Filial que nunca teve nota não é descoberta: para a API, ela responde igual a um CNPJ que não existe. Também não há o que baixar dela.
 - A reconversão de certificados BER depende do Windows.
 - O programa não se encerra pela tela. Ele sobe e fica no ar, e fechar a aba do navegador não desliga o servidor.
 

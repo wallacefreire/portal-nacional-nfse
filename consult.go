@@ -34,13 +34,16 @@ type remoteNote struct {
 
 var errNothingSaved = errors.New("nenhuma nota salva")
 
-func startConsult(config Config, company *Company) (*Task, error) {
+func startConsult(config Config, catalog *Catalog, company *Company) (*Task, error) {
 	task, err := reserveTask(company)
 	if err != nil {
 		return nil, err
 	}
 	clone := *task
-	go runConsult(config, company, task)
+	go func() {
+		company := catalog.refreshBranches(config, company)
+		runConsult(config, company, task)
+	}()
 	return &clone, nil
 }
 

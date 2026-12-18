@@ -62,8 +62,8 @@ func main() {
 
 	if len(os.Args) == 1 || os.Args[1] == "--tela" || os.Args[1] == backgroundFlag {
 		background := len(os.Args) > 1 && os.Args[1] == backgroundFlag
-		if background {
-			config = waitForDrive(config, 3*time.Minute)
+		if background && !catalogExists(config) {
+			config = waitForDrive(config, 3*time.Minute) // só a primeira subida lê o CSV do Drive
 		}
 		registerAutostart()
 		go watchForUpdates(config)
@@ -120,14 +120,14 @@ func main() {
 	}
 
 	if len(os.Args) > 1 && os.Args[1] == "--todas" {
-		companies, err := loadCompanies(config.ClientsCSV)
+		catalog, err := openCatalog(config)
 		if err != nil {
-			log.Fatal("Erro ao ler o CSV de clientes: ", err)
+			log.Fatal("Erro ao ler a lista de empresas: ", err)
 		}
 
-		roots := make([]string, 0, len(companies))
-		for root := range companies {
-			roots = append(roots, root)
+		var roots []string
+		for _, company := range catalog.sorted() {
+			roots = append(roots, company.Root)
 		}
 		sort.Strings(roots)
 
@@ -155,7 +155,8 @@ func main() {
 
 			fmt.Printf("\n[%d/%d]", i+1, len(roots))
 
-			result, err := downloadRoot(config, state, root, companies[root].CNPJs, nil)
+			company := catalog.refreshBranches(config, catalog.find(root))
+			result, err := downloadRoot(config, state, root, company.CNPJs, nil)
 			total.Saved += result.Saved
 			total.Failed += result.Failed
 			total.Issues = append(total.Issues, result.Issues...)
@@ -185,16 +186,16 @@ func main() {
 		if len(os.Args) > 3 {
 			cnpjs = os.Args[3:]
 		} else {
-			companies, err := loadCompanies(config.ClientsCSV)
+			catalog, err := openCatalog(config)
 			if err != nil {
-				log.Fatal("Erro ao ler o CSV de clientes: ", err)
+				log.Fatal("Erro ao ler a lista de empresas: ", err)
 			}
 
-			company := companies[root]
+			company := catalog.find(root)
 			if company == nil {
-				log.Fatalf("Raiz %s não está no CSV. Informe os CNPJs na mão :\n -- empresa %s <cnpj> <cnpj>", root, root)
+				log.Fatalf("Raiz %s não está na lista de empresas. Ligue no CertiSeguro e abra a tela, ou informe os CNPJs na mão:\n --empresa %s <cnpj> <cnpj>", root, root)
 			}
-			cnpjs = company.CNPJs
+			cnpjs = catalog.refreshBranches(config, company).CNPJs
 		}
 
 		state, err := loadState(config.StatePath)
