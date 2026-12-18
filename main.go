@@ -62,36 +62,12 @@ func main() {
 
 	if len(os.Args) == 1 || os.Args[1] == "--tela" || os.Args[1] == backgroundFlag {
 		background := len(os.Args) > 1 && os.Args[1] == backgroundFlag
-
-		var instance *Instance
-		if config.Doctracker != "" {
-			dir, err := instanceDir()
-			if err != nil {
-				fatal(err)
-			}
-
-			attempts := 1
-			if os.Getenv(updatedEnv) == "1" {
-				attempts = 30
-			}
-			instance, err = lockInstance(dir, attempts)
-			if err != nil {
-				fatal(err)
-			}
-			if instance == nil {
-				if !background {
-					showRunningInstance(dir)
-				}
-				return
-			}
-		}
-
 		if background {
 			config = waitForDrive(config, 3*time.Minute)
 		}
 		registerAutostart()
 		go watchForUpdates(config)
-		if err := serveWeb(config, config.Address, instance, !background); err != nil {
+		if err := serveWeb(config, config.Address, !background); err != nil {
 			fatal(err)
 		}
 		return

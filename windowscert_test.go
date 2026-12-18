@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -55,6 +56,20 @@ func TestCatalogKeepsCSVCompany(t *testing.T) {
 	list := catalog.sorted()
 	if len(list) != 2 || list[0].Name != "ALFA NOVA LTDA" {
 		t.Errorf("esperava a nova na lista, em ordem de nome: %+v", list)
+	}
+}
+
+func TestMissingPowerShellIsExplained(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "EMPRESA EXEMPLO 11111111000191 senha abcd1234.pfx"), []byte("invalido"), 0o644)
+	t.Setenv("PATH", "")
+
+	_, _, err := clientForRoot(Config{CertificatesDir: dir, ConvertedDir: filepath.Join(dir, "conv")}, "11111111")
+	if !errors.Is(err, ErrInvalidCertificate) || !strings.Contains(err.Error(), "PowerShell 7") {
+		t.Errorf("deveria explicar que falta o PowerShell 7: %v", err)
+	}
+	if strings.Contains(err.Error(), "abcd1234") {
+		t.Error("a senha apareceu na mensagem")
 	}
 }
 

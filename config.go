@@ -18,7 +18,6 @@ type Config struct {
 	ClientsCSV      string `json:"clientesCSV"`
 	Address         string `json:"endereco"`
 	UpdateSource    string `json:"atualizacaoExe"`
-	Doctracker      string `json:"doctracker"`
 }
 
 func loadConfig(path string) (Config, error) {
